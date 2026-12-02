@@ -141,6 +141,8 @@ const { addRandomObstructionsToTheGameArea } = require('./lib/add-random-obstruc
 const { pickupTarget } = require('./lib/pickup-target');
 const { ricochetBumper } = require('./lib/ricochet-bumper');
 const { teleporterPair } = require('./lib/teleporter-pair');
+const { movingTarget } = require('./lib/moving-target');
+const { multiHitTarget } = require('./lib/multi-hit-target');
 const { howAHitIsShown } = require('./lib/how-a-hit-is-shown');
 
 // Longest nickname the Settings modal accepts (see PATCH /api/user/nickname
@@ -549,8 +551,8 @@ function createApp(prisma = defaultPrisma, options = {}) {
       // lib/effect-badge-placement.js, lib/power-up-sets/original-four.js, lib/slow-mo.js, lib/ghost-balls/off.js, lib/big-paddle-burst.js, lib/freeze-ais/off.js, lib/multi-ball.js, lib/shrink-opponent-paddles/off.js, lib/add-random-obstructions-to-the-game-area.js).
       powerUps: { pacing: steadyPacing.clientConfig(), badge: effectBadgePlacement(), set: addRandomObstructionsToTheGameArea(shrinkOpponentPaddleOff.applyTo(multiBall(freezeAiOff.applyTo(bigPaddleBurst(ghostBallOff.applyTo(slowMo(originalFourSet.clientConfig()))))))) },
       // Hittable bonus targets: which kinds are on the board and how a hit is
-      // shown (lib/pickup-target.js, lib/ricochet-bumper.js, lib/teleporter-pair.js, lib/how-a-hit-is-shown.js).
-      bonusTargets: howAHitIsShown(teleporterPair(ricochetBumper(pickupTarget({ kinds: [], feedback: null })))),
+      // shown (lib/pickup-target.js, lib/ricochet-bumper.js, lib/teleporter-pair.js, lib/moving-target.js, lib/multi-hit-target.js, lib/how-a-hit-is-shown.js).
+      bonusTargets: howAHitIsShown(multiHitTarget(movingTarget(teleporterPair(ricochetBumper(pickupTarget({ kinds: [], feedback: null })))))),
     });
   });
 

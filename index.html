@@ -405,6 +405,8 @@
   <script src="/lib/pickup-targets/on.js"></script>
   <script src="/lib/ricochet-bumpers/on.js"></script>
   <script src="/lib/teleporter-pairs/on.js"></script>
+  <script src="/lib/moving-targets/on.js"></script>
+  <script src="/lib/multi-hit-targets/on.js"></script>
   <script src="/lib/hit-feedbacks/floating-points-popup.js"></script>
   <script>
     'use strict';
@@ -469,6 +471,8 @@
       pickup:     { name: 'Pickup target', points: 3, colour: '#ffd54f' },
       bumper:     { name: 'Ricochet bumper', points: 1, colour: '#ef5350' },
       teleporter: { name: 'Teleporter', points: 2, colour: '#ab47bc' },
+      moving:     { name: 'Moving target', points: 5, colour: '#4dd0e1' },
+      multihit:   { name: 'Multi-hit target', points: 2, colour: '#81c784' },
     };
     const BONUS_TARGET_KEYS = Object.keys(BONUS_TARGET_KINDS);
     const BONUS_TARGET_COLOURS = {};
@@ -481,8 +485,11 @@
       pickup:     window.PongPickupTargetOn,
       bumper:     window.PongRicochetBumperOn,
       teleporter: window.PongTeleporterPairOn,
+      moving:     window.PongMovingTargetOn,
+      multihit:   window.PongMultiHitTargetOn,
     };
-    const DEFAULT_BONUS_TARGETS = { kinds: BONUS_TARGET_KEYS.slice(), feedback: 'floating-points-popup' };
+    // the kinds whose switches default to on (moving and multi-hit are off unless the server says otherwise)
+    const DEFAULT_BONUS_TARGETS = { kinds: ['pickup', 'bumper', 'teleporter'], feedback: 'floating-points-popup' };
     let bonusTargetConfig = DEFAULT_BONUS_TARGETS;
 
     // Longest nickname the Settings modal accepts — mirrors
@@ -2485,7 +2492,7 @@
         window.PongAddRandomObstructionsOn.bounceOffObstructions(b, game.obstructions);
       }
 
-      // ── Ball vs bonus targets (pickup, bumper, teleporter) ────────────────
+      // ── Ball vs bonus targets (pickup, bumper, teleporter, moving, multi-hit) ────────────────
       if (game.targets.length > 0) {
         window.PongBonusTargets.resolveHits(game, b, BONUS_TARGET_MODULES, hitFeedback());
       }
@@ -2566,7 +2573,8 @@
 
     /**
      * Draw the bonus targets: pickups as small squares, bumpers as round
-     * studs, teleporters as ringed portals joined by a faint line. A target
+     * studs, teleporters as ringed portals joined by a faint line, moving
+     * targets as diamonds, multi-hit targets as squares with a pip per hit left. A target
      * that was just hit flashes white.
      */
     function drawBonusTargets() {
@@ -2604,6 +2612,27 @@
           ctx.arc(t.cx, t.cy, t.r / 2, 0, Math.PI * 2);
           ctx.fillStyle = flashing ? colour : '#ffffff';
           ctx.fill();
+        } else if (t.kind === 'moving') {
+          ctx.beginPath();
+          ctx.moveTo(t.cx, t.cy - t.r - (flashing ? 3 : 0));
+          ctx.lineTo(t.cx + t.r + (flashing ? 3 : 0), t.cy);
+          ctx.lineTo(t.cx, t.cy + t.r + (flashing ? 3 : 0));
+          ctx.lineTo(t.cx - t.r - (flashing ? 3 : 0), t.cy);
+          ctx.closePath();
+          ctx.fillStyle = flashing ? '#ffffff' : colour;
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+        } else if (t.kind === 'multihit') {
+          ctx.fillStyle = flashing ? '#ffffff' : colour;
+          ctx.fillRect(t.x, t.y, t.w, t.h);
+          ctx.strokeStyle = '#ffffff';
+          ctx.strokeRect(t.x, t.y, t.w, t.h);
+          // one pip per hit still needed
+          ctx.fillStyle = flashing ? colour : '#ffffff';
+          for (let i = 0; i < t.hitsRequired - t.hits; i++) {
+            ctx.fillRect(t.cx - 11 + i * 9, t.cy - 3, 6, 6);
+          }
         } else if (t.kind === 'teleporter') {
           ctx.beginPath();
           ctx.arc(t.cx, t.cy, t.r, 0, Math.PI * 2);
