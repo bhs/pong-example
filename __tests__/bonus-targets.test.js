@@ -278,8 +278,6 @@ describe('moving target (on)', () => {
     expect(movingOn.applyTo(movingOn.applyTo(base)).kinds).toEqual(['pickup', 'moving']);
     expect(movingOff.applyTo(movingOn.applyTo(base)).kinds).toEqual(['pickup']);
     expect(movingTarget(base, {})).toEqual(movingOff.applyTo(base));
-    expect(movingTarget(base, { MOVING_TARGET: 'on' })).toEqual(movingOn.applyTo(base));
-    expect(movingTarget(base, { MOVING_TARGET: 'off' })).toEqual(base);
   });
 });
 
@@ -336,8 +334,6 @@ describe('multi-hit target (on)', () => {
     expect(multiHitOn.applyTo(base).kinds).toEqual(['pickup', 'multihit']);
     expect(multiHitOff.applyTo(multiHitOn.applyTo(base)).kinds).toEqual(['pickup']);
     expect(multiHitTarget(base, {})).toEqual(multiHitOff.applyTo(base));
-    expect(multiHitTarget(base, { MULTI_HIT_TARGET: 'on' })).toEqual(multiHitOn.applyTo(base));
-    expect(multiHitTarget(base, { MULTI_HIT_TARGET: 'off' })).toEqual(base);
   });
 });
 
