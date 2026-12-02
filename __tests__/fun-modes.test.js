@@ -586,8 +586,8 @@ describe('slow-mo options', () => {
   });
 
   test('the dispatch takes the default option (on) when nothing chooses one', () => {
-    expect(slowMo(full(), {})).toEqual(slowMoOn.applyTo(full()));
-    expect(slowMo(full(), {}).kinds).toContain('slowMo');
+    expect(slowMo(full(), undefined, {})).toEqual(slowMoOn.applyTo(full()));
+    expect(slowMo(full(), undefined, {}).kinds).toContain('slowMo');
   });
 });
 
@@ -636,8 +636,8 @@ describe('big-paddle-burst options', () => {
   });
 
   test('the dispatch takes the default option (on) when nothing chooses one', () => {
-    expect(bigPaddleBurst(full(), {})).toEqual(bigPaddleBurstOn.applyTo(full()));
-    expect(bigPaddleBurst(full(), {}).kinds).toContain('bigPaddle');
+    expect(bigPaddleBurst(full(), undefined, {})).toEqual(bigPaddleBurstOn.applyTo(full()));
+    expect(bigPaddleBurst(full(), undefined, {}).kinds).toContain('bigPaddle');
   });
 });
 
@@ -736,8 +736,8 @@ describe('multi-ball options', () => {
   });
 
   test('the dispatch takes the default option (on) when nothing chooses one', () => {
-    expect(multiBall(full(), {})).toEqual(multiBallOn.applyTo(full()));
-    expect(multiBall(full(), {}).kinds).toContain('multiBall');
+    expect(multiBall(full(), undefined, {})).toEqual(multiBallOn.applyTo(full()));
+    expect(multiBall(full(), undefined, {}).kinds).toContain('multiBall');
   });
 });
 
@@ -866,8 +866,8 @@ describe('add-random-obstructions-to-the-game-area options', () => {
   });
 
   test('the dispatch takes the default option (on) when nothing chooses one', () => {
-    expect(addRandomObstructionsToTheGameArea(full(), {})).toEqual(obstructionsOn.applyTo(full()));
-    expect(addRandomObstructionsToTheGameArea(full(), {}).obstructions).toBe(true);
+    expect(addRandomObstructionsToTheGameArea(full(), undefined, {})).toEqual(obstructionsOn.applyTo(full()));
+    expect(addRandomObstructionsToTheGameArea(full(), undefined, {}).obstructions).toBe(true);
   });
 });
 
