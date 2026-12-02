@@ -3,70 +3,95 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { ORDER_FILE_ENV, readTrait, dispatch } = require('../lib/trait-reader');
+const { readTrait, dispatch, ORDER_FILE_ENV } = require('../lib/trait-reader');
 
-const trait = (extra) => Object.assign({
-  name: 'reader-test-trait', env: 'READER_TEST_TRAIT', default: 'a', options: ['a', 'b', 'c'], takesEffect: 'each_use',
-}, extra);
+const TRAIT = { name: 'reader-test-trait', env: 'READER_TEST_TRAIT', default: 'a', options: ['a', 'b', 'c'] };
 
-function orderFile(dir, flags) {
-  const file = path.join(dir, 'flags.json');
-  fs.writeFileSync(file, JSON.stringify({ flags }));
-  return file;
+function orderFile(file, variant, state = 'ENABLED') {
+  fs.writeFileSync(file, JSON.stringify({
+    flags: { [TRAIT.name]: { state, variants: { a: 'a', b: 'b', c: 'c' }, defaultVariant: variant } },
+  }));
 }
-const flag = (variant, state = 'ENABLED') => ({
-  'reader-test-trait': { state, variants: { a: 'a', b: 'b', c: 'c' }, defaultVariant: variant },
-});
 
 describe('trait reader', () => {
   let dir;
-  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trait-')); });
+  let clock;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trait-reader-'));
+    clock = 1000000;
+    jest.spyOn(Date, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => jest.restoreAllMocks());
 
-  test('falls back to the default, then the variable, then the order file', () => {
-    expect(readTrait(trait(), {})).toBe('a');
-    expect(readTrait(trait(), { READER_TEST_TRAIT: 'b' })).toBe('b');
-    expect(readTrait(trait(), { READER_TEST_TRAIT: 'zzz' })).toBe('a');
-    const file = orderFile(dir, flag('c'));
-    expect(readTrait(trait(), { READER_TEST_TRAIT: 'b', [ORDER_FILE_ENV]: file })).toBe('c');
+  test('falls back to the default, then the environment variable', () => {
+    expect(readTrait(TRAIT, {})).toBe('a');
+    expect(readTrait(TRAIT, { READER_TEST_TRAIT: ' B ' })).toBe('b');
+    expect(readTrait(TRAIT, { READER_TEST_TRAIT: 'nope' })).toBe('a');
+  });
+
+  test('the order file wins over the environment variable', () => {
+    const file = path.join(dir, 'flags.json');
+    orderFile(file, 'c');
+    expect(readTrait(TRAIT, { [ORDER_FILE_ENV]: file, READER_TEST_TRAIT: 'b' })).toBe('c');
   });
 
   test('a disabled flag or an unknown variant says nothing', () => {
-    const off = orderFile(dir, flag('c', 'DISABLED'));
-    expect(readTrait(trait(), { READER_TEST_TRAIT: 'b', [ORDER_FILE_ENV]: off })).toBe('b');
-    const unknown = orderFile(dir, flag('zzz'));
-    expect(readTrait(trait(), { READER_TEST_TRAIT: 'b', [ORDER_FILE_ENV]: unknown })).toBe('b');
+    const file = path.join(dir, 'flags.json');
+    orderFile(file, 'c', 'DISABLED');
+    expect(readTrait(TRAIT, { [ORDER_FILE_ENV]: file, READER_TEST_TRAIT: 'b' })).toBe('b');
+    orderFile(file, 'zzz');
+    fs.utimesSync(file, 7, 7);
+    clock += 5000;
+    expect(readTrait(TRAIT, { [ORDER_FILE_ENV]: file })).toBe('a');
   });
 
-  test('a missing or malformed file never fails a call', () => {
-    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    expect(readTrait(trait(), { [ORDER_FILE_ENV]: path.join(dir, 'nope.json') })).toBe('a');
-    const bad = path.join(dir, 'bad.json');
-    fs.writeFileSync(bad, '{not json');
-    expect(readTrait(trait(), { READER_TEST_TRAIT: 'b', [ORDER_FILE_ENV]: bad })).toBe('b');
-    spy.mockRestore();
+  test('a changed order file is read again for each_use, at most once a second', () => {
+    const file = path.join(dir, 'flags.json');
+    const env = { [ORDER_FILE_ENV]: file };
+    orderFile(file, 'b');
+    fs.utimesSync(file, 1, 1);
+    expect(readTrait(TRAIT, env)).toBe('b');
+    orderFile(file, 'c');
+    fs.utimesSync(file, 2, 2);
+    clock += 100;
+    expect(readTrait(TRAIT, env)).toBe('b');
+    clock += 2000;
+    expect(readTrait(TRAIT, env)).toBe('c');
   });
 
-  test('an each_use trait re-reads a changed file', () => {
-    const realNow = Date.now;
-    let now = 1e12;
-    Date.now = () => now;
-    try {
-      const file = orderFile(dir, flag('b'));
-      const env = { [ORDER_FILE_ENV]: file };
-      expect(readTrait(trait(), env)).toBe('b');
-      fs.writeFileSync(file, JSON.stringify({ flags: flag('c') }));
-      fs.utimesSync(file, new Date(now + 5000), new Date(now + 5000));
-      now += 1500;
-      expect(readTrait(trait(), env)).toBe('c');
-    } finally {
-      Date.now = realNow;
-    }
+  test('process_start reads the order file once', () => {
+    const file = path.join(dir, 'flags.json');
+    const env = { [ORDER_FILE_ENV]: file };
+    const trait = Object.assign({}, TRAIT, { takesEffect: 'process_start' });
+    orderFile(file, 'b');
+    expect(readTrait(trait, env)).toBe('b');
+    orderFile(file, 'c');
+    fs.utimesSync(file, 5, 5);
+    clock += 5000;
+    expect(readTrait(trait, env)).toBe('b');
+  });
+
+  test('a missing or malformed file keeps the last values and does not throw', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const file = path.join(dir, 'flags.json');
+    const env = { [ORDER_FILE_ENV]: file };
+    expect(readTrait(TRAIT, env)).toBe('a');
+    orderFile(file, 'c');
+    clock += 2000;
+    expect(readTrait(TRAIT, env)).toBe('c');
+    fs.writeFileSync(file, '{ not json');
+    fs.utimesSync(file, 9, 9);
+    clock += 2000;
+    expect(readTrait(TRAIT, env)).toBe('c');
+    clock += 2000;
+    expect(readTrait(TRAIT, env)).toBe('c');
+    expect(warn).toHaveBeenCalledTimes(2);
   });
 
   test('an undeclared nested dispatch is an error under the tests', () => {
-    const inner = trait({ name: 'inner' });
-    expect(() => dispatch(trait(), {}, () => dispatch(inner, {}, () => 1))).toThrow(/inner/);
-    expect(dispatch(trait(), {}, () => dispatch(inner, {}, () => 1, 'reader-test-trait'))).toBe(1);
-    expect(dispatch(trait(), {}, (v) => v)).toBe('a');
+    const inner = Object.assign({}, TRAIT, { name: 'inner' });
+    expect(() => dispatch(TRAIT, {}, () => dispatch(inner, {}, () => 1))).toThrow(/inner/);
+    expect(dispatch(TRAIT, {}, () => dispatch(inner, {}, () => 1, 'reader-test-trait'))).toBe(1);
+    expect(dispatch(TRAIT, {}, (v) => v)).toBe('a');
   });
 });
