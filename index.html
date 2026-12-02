@@ -408,6 +408,9 @@
   <script src="/lib/moving-targets/on.js"></script>
   <script src="/lib/multi-hit-targets/on.js"></script>
   <script src="/lib/hit-feedbacks/floating-points-popup.js"></script>
+  <script src="/lib/hit-feedbacks/bonus-tally-in-the-hud.js"></script>
+  <script src="/lib/hit-feedbacks/burst-and-score-pulse.js"></script>
+  <script src="/lib/hit-feedbacks/popup-and-tally-together.js"></script>
   <script>
     'use strict';
 
@@ -1145,7 +1148,13 @@
 
     /** The hit-feedback option's code for the current setting, or null. */
     function hitFeedback() {
-      return bonusTargetConfig.feedback === 'floating-points-popup' ? window.PongFloatingPointsPopup : null;
+      const modules = {
+        'floating-points-popup':    window.PongFloatingPointsPopup,
+        'bonus-tally-in-the-hud':   window.PongBonusTallyInTheHud,
+        'burst-and-score-pulse':    window.PongBurstAndScorePulse,
+        'popup-and-tally-together': window.PongPopupAndTallyTogether,
+      };
+      return modules[bonusTargetConfig.feedback] || null;
     }
 
     /** Kinds that are on and whose code the page loaded. */
@@ -2681,13 +2690,22 @@
       ctx.font = 'bold 48px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(playerPaddle.score, CANVAS_W / 4, 20);
+      const scoreFeedback = hitFeedback();
+      // A feedback option may pulse the score text (and show the total) after a hit
+      const pulsed = scoreFeedback && scoreFeedback.drawScore &&
+        scoreFeedback.drawScore(ctx, game.popups, playerPaddle.score, game.bonusScore, CANVAS_W / 4, 20);
+      if (!pulsed) ctx.fillText(playerPaddle.score, CANVAS_W / 4, 20);
       ctx.fillText(aiPaddle.score, (CANVAS_W / 4) * 3, 20);
 
-      // Bonus points earned from the targets this game
-      ctx.fillStyle = '#ffd54f';
-      ctx.font = 'bold 16px monospace';
-      ctx.fillText('Bonus ' + game.bonusScore, CANVAS_W / 4, 76);
+      // Bonus points earned from the targets this game: a feedback option may draw
+      // its own tally beside the score instead of the plain line under it
+      if (scoreFeedback && scoreFeedback.drawTally) {
+        scoreFeedback.drawTally(ctx, game.popups, game.bonusScore, CANVAS_W / 4 + 40, 34);
+      } else {
+        ctx.fillStyle = '#ffd54f';
+        ctx.font = 'bold 16px monospace';
+        ctx.fillText('Bonus ' + game.bonusScore, CANVAS_W / 4, 76);
+      }
       ctx.fillStyle = '#fff';
 
       // Player paddle

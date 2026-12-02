@@ -236,6 +236,18 @@
         {
           "value": "floating-points-popup",
           "path": "lib/hit-feedbacks/floating-points-popup.js"
+        },
+        {
+          "value": "bonus-tally-in-the-hud",
+          "path": "lib/hit-feedbacks/bonus-tally-in-the-hud.js"
+        },
+        {
+          "value": "burst-and-score-pulse",
+          "path": "lib/hit-feedbacks/burst-and-score-pulse.js"
+        },
+        {
+          "value": "popup-and-tally-together",
+          "path": "lib/hit-feedbacks/popup-and-tally-together.js"
         }
       ]
     }
