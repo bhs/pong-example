@@ -267,6 +267,7 @@ describe('moving target (on)', () => {
     expect(game.bonusScore).toBe(movingOn.POINTS);
     expect(game.targets).toHaveLength(0);
     expect(ball.vx).toBe(300);
+    game.targetsPlaced = true;   // this point's targets are already down; only the respawn is under test
     core.tickTargets(game, movingOn.RESPAWN_S + 0.1, ['moving'], BONUS_TARGET_MODULES, seeded(2));
     expect(game.targets).toHaveLength(1);
     expect(game.targets[0].kind).toBe('moving');
@@ -316,6 +317,7 @@ describe('multi-hit target (on)', () => {
     game.targets[0].hits = multiHitOn.HITS_REQUIRED - 1;
     core.resolveHits(game, ballAt(392, 300, 300, 0), BONUS_TARGET_MODULES, popup);
     expect(game.targets).toHaveLength(0);
+    game.targetsPlaced = true;   // this point's targets are already down; only the respawn is under test
     core.tickTargets(game, multiHitOn.RESPAWN_S + 0.1, ['multihit'], BONUS_TARGET_MODULES, seeded(4));
     expect(game.targets).toHaveLength(1);
     expect(game.targets[0].hits).toBe(0);
