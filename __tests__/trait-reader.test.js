@@ -3,7 +3,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { readTrait, dispatch, ORDER_FILE_ENV } = require('../lib/trait-reader');
+const { readTrait, dispatch, ORDER_FILE_ENV, MARK_HEADER_ENV } = require('../lib/trait-reader');
 
 const TRAIT = { name: 'reader-test-trait', env: 'READER_TEST_TRAIT', default: 'a', options: ['a', 'b', 'c'] };
 
@@ -93,5 +93,25 @@ describe('trait reader', () => {
     expect(() => dispatch(TRAIT, {}, () => dispatch(inner, {}, () => 1))).toThrow(/inner/);
     expect(dispatch(TRAIT, {}, () => dispatch(inner, {}, () => 1, 'reader-test-trait'))).toBe(1);
     expect(dispatch(TRAIT, {}, (v) => v)).toBe('a');
+  });
+
+  test("a request's mark wins for each_request, only when the header is named", () => {
+    const trait = Object.assign({}, TRAIT, { takesEffect: 'each_request' });
+    const file = path.join(dir, 'flags.json');
+    orderFile(file, 'c');
+    const request = { headers: { 'x-marks': 'other=b, reader-test-trait=b' } };
+    const env = { [ORDER_FILE_ENV]: file };
+    expect(readTrait(trait, env, request)).toBe('c');
+    expect(readTrait(trait, Object.assign({ [MARK_HEADER_ENV]: 'X-Marks' }, env), request)).toBe('b');
+    expect(readTrait(Object.assign({}, TRAIT), Object.assign({ [MARK_HEADER_ENV]: 'X-Marks' }, env), request)).toBe('c');
+  });
+
+  test('a missing, malformed or unknown mark says nothing', () => {
+    const trait = Object.assign({}, TRAIT, { takesEffect: 'each_request' });
+    const env = { [MARK_HEADER_ENV]: 'x-marks' };
+    expect(readTrait(trait, env, undefined)).toBe('a');
+    expect(readTrait(trait, env, { headers: {} })).toBe('a');
+    expect(readTrait(trait, env, { headers: { 'x-marks': 'reader-test-trait=zzz' } })).toBe('a');
+    expect(readTrait(trait, env, { headers: { 'x-marks': '%%%' } })).toBe('a');
   });
 });
