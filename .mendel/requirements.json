@@ -128,6 +128,78 @@
           "path": "lib/add-random-obstructions-to-the-game-areas/off.js"
         }
       ]
+    },
+    {
+      "kind": "trait",
+      "name": "pickup-target",
+      "description": "Whether the pickup target (a small bonus target that vanishes when the ball touches it, awards its points and respawns elsewhere after a delay; the ball's path is unchanged) is on the board; one of the switches of the kinds of hittable targets.",
+      "env": "PICKUP_TARGET",
+      "dispatch": "lib/pickup-target.js:pickupTarget",
+      "takes_effect": "each_use",
+      "default": "on",
+      "options": [
+        {
+          "value": "on",
+          "path": "lib/pickup-targets/on.js"
+        },
+        {
+          "value": "off",
+          "path": "lib/pickup-targets/off.js"
+        }
+      ]
+    },
+    {
+      "kind": "trait",
+      "name": "ricochet-bumper",
+      "description": "Whether the ricochet bumper (a round bumper that reflects the ball off its surface like a pinball bumper, awards points on each hit and stays on the board) is on the board; one of the switches of the kinds of hittable targets.",
+      "env": "RICOCHET_BUMPER",
+      "dispatch": "lib/ricochet-bumper.js:ricochetBumper",
+      "takes_effect": "each_use",
+      "default": "on",
+      "options": [
+        {
+          "value": "on",
+          "path": "lib/ricochet-bumpers/on.js"
+        },
+        {
+          "value": "off",
+          "path": "lib/ricochet-bumpers/off.js"
+        }
+      ]
+    },
+    {
+      "kind": "trait",
+      "name": "teleporter-pair",
+      "description": "Whether the teleporter pair (two linked portals; a ball hitting one awards points and reappears from the other with its velocity preserved, with a short cooldown) is on the board; one of the switches of the kinds of hittable targets.",
+      "env": "TELEPORTER_PAIR",
+      "dispatch": "lib/teleporter-pair.js:teleporterPair",
+      "takes_effect": "each_use",
+      "default": "on",
+      "options": [
+        {
+          "value": "on",
+          "path": "lib/teleporter-pairs/on.js"
+        },
+        {
+          "value": "off",
+          "path": "lib/teleporter-pairs/off.js"
+        }
+      ]
+    },
+    {
+      "kind": "trait",
+      "name": "how-a-hit-is-shown",
+      "description": "How a hit on a bonus target is shown to the player, so they feel the hit and see its reward.",
+      "env": "HOW_A_HIT_IS_SHOWN",
+      "dispatch": "lib/how-a-hit-is-shown.js:howAHitIsShown",
+      "takes_effect": "each_use",
+      "default": "floating-points-popup",
+      "options": [
+        {
+          "value": "floating-points-popup",
+          "path": "lib/hit-feedbacks/floating-points-popup.js"
+        }
+      ]
     }
   ]
 }
