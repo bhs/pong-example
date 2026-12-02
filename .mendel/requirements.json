@@ -45,6 +45,7 @@
       "description": "Where the active Power-Ups effects and their countdowns are shown without covering the ball or the mode badge at bottom-left.",
       "env": "WHERE_THE_EFFECT_BADGE_SITS",
       "dispatch": "lib/effect-badge-placement.js:effectBadgePlacement",
+      "takes_effect": "each_use",
       "default": "bottom-right-corner",
       "options": [
         {
