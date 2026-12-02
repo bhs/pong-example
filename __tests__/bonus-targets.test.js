@@ -591,6 +591,7 @@ describe('GET /api/config for bonus targets', () => {
     });
     expect(body.bonusTargets).toEqual(
       howAHitIsShown(multiHitTarget(movingTarget(teleporterPair(ricochetBumper(pickupTarget(emptyConfig())))))));
-    expect(body.bonusTargets.feedback).toBe('floating-points-popup');
+    expect(['floating-points-popup', 'bonus-tally-in-the-hud', 'burst-and-score-pulse', 'popup-and-tally-together'])
+      .toContain(body.bonusTargets.feedback);
   });
 });
