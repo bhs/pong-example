@@ -44,9 +44,9 @@ const POWER_UP_KEYS = Object.keys(POWER_UP_KINDS);
 // The hittable bonus targets on the board in every game (mirrors index.html).
 // `points` is what a hit adds to game.bonusScore; `colour` is the target and popup colour.
 const BONUS_TARGET_KINDS = {
-  pickup:     { name: 'Pickup target',   points: 3, colour: '#ffd54f' },
+  pickup:     { name: 'Pickup target', points: 3, colour: '#ffd54f' },
   bumper:     { name: 'Ricochet bumper', points: 1, colour: '#ef5350' },
-  teleporter: { name: 'Teleporter',      points: 2, colour: '#ab47bc' },
+  teleporter: { name: 'Teleporter', points: 2, colour: '#ab47bc' },
 };
 const BONUS_TARGET_KEYS = Object.keys(BONUS_TARGET_KINDS);
 
