@@ -4,6 +4,11 @@ const steadyPacing = require('./lib/pickup-pacings/steady');
 const originalFourSet = require('./lib/power-up-sets/original-four');
 const multiBallOn = require('./lib/multi-balls/on');
 const obstructionsOn = require('./lib/add-random-obstructions-to-the-game-areas/on');
+const bonusTargets = require('./lib/bonus-targets');
+const pickupTargetOn = require('./lib/pickup-targets/on');
+const ricochetBumperOn = require('./lib/ricochet-bumpers/on');
+const teleporterPairOn = require('./lib/teleporter-pairs/on');
+const floatingPointsPopup = require('./lib/hit-feedbacks/floating-points-popup');
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const CANVAS_W          = 800;
@@ -35,6 +40,23 @@ const POWER_UP_KINDS = {
   multiBall: { name: 'Multi-ball',  colour: '#ffb74d' },
 };
 const POWER_UP_KEYS = Object.keys(POWER_UP_KINDS);
+
+// The hittable bonus targets on the board in every game (mirrors index.html).
+// `points` is what a hit adds to game.bonusScore; `colour` is the target and popup colour.
+const BONUS_TARGET_KINDS = {
+  pickup:     { name: 'Pickup target', points: 3, colour: '#ffd54f' },
+  bumper:     { name: 'Ricochet bumper', points: 1, colour: '#ef5350' },
+  teleporter: { name: 'Teleporter', points: 2, colour: '#ab47bc' },
+};
+const BONUS_TARGET_KEYS = Object.keys(BONUS_TARGET_KINDS);
+
+// Each kind's option code, and the hit feedback (the traits' defaults).
+const BONUS_TARGET_MODULES = {
+  pickup:     pickupTargetOn,
+  bumper:     ricochetBumperOn,
+  teleporter: teleporterPairOn,
+};
+const HIT_FEEDBACK = floatingPointsPopup;
 
 // Pickup spawn rate and effect lengths: the default (steady) pacing. A pacing
 // config of the same shape can be passed to any function below.
@@ -138,6 +160,12 @@ function makeGame() {
     obstructions: [],       // angled bars the ball bounces off ('powerUps' with random obstructions on)
     obstructionsPlaced: false,   // true once this point's obstructions have been placed
     funOption:  null,       // the option the fun button chose ('obstructions' or a pickup kind); null = every enabled option
+    targetKinds: [],        // the bonus target kinds placed each point (BONUS_TARGET_KEYS); none until a caller enables them
+    targets:    [],         // hittable bonus targets on the board
+    respawns:   [],         // collected targets waiting to come back
+    popups:     [],         // hit feedback entries (floating '+N' labels)
+    targetsPlaced: false,   // true once this point's targets have been placed
+    bonusScore: 0,          // bonus points earned this game; apart from the paddle scores, so SCORE_WIN is unaffected
   };
 }
 
@@ -410,6 +438,7 @@ function applyMode(state, modeKey, funOption = null) {
   MODES[state.game.mode || 'normal'].teardown(state);
   state.game.mode = next;
   MODES[next].setup(state, funOption);
+  bonusTargets.resetBonus(state.game);   // every game starts with no bonus points
   return state.game;
 }
 
@@ -576,6 +605,11 @@ function updateBall(ball, playerPaddle, aiPaddle, game, dt, rally) {
   // ── Ball vs random obstructions (empty unless 'powerUps' places them) ─────
   obstructionsOn.bounceOffObstructions(ball, game.obstructions);
 
+  // ── Ball vs bonus targets (pickup, bumper, teleporter) ────────────────────
+  if (game.targets && game.targets.length > 0) {
+    bonusTargets.resolveHits(game, ball, BONUS_TARGET_MODULES, HIT_FEEDBACK);
+  }
+
   // ── Ball vs player paddle ─────────────────────────────────────────────────
   if (
     ball.vx < 0 &&
@@ -645,6 +679,7 @@ function scorePoint(side, playerPaddle, aiPaddle, game, rally) {
     game.pauseTimer = 1.2;
   }
   clearPowerUps(state);
+  bonusTargets.clearTargets(game);
 }
 
 /**
@@ -660,6 +695,11 @@ function updateBalls(ball, playerPaddle, aiPaddle, game, dt, rally) {
     if (game.phase !== 'playing') break;
     updateBall(b, playerPaddle, aiPaddle, game, ballDt, rally);
   }
+  // Bonus targets: place them once the point's obstructions are down, run their timers.
+  if (game.phase === 'playing') {
+    bonusTargets.tickTargets(game, dt, game.targetKinds || [], BONUS_TARGET_MODULES);
+  }
+  bonusTargets.tickPopups(game, dt, HIT_FEEDBACK);
 }
 
 /**
@@ -701,6 +741,7 @@ module.exports = {
   BIG_PADDLE_FACTOR,
   PICKUP_SIZE, SLOW_MO_FACTOR, GHOST_NOISE, GHOST_REROLL_S,
   POWER_UP_KINDS, POWER_UP_KEYS, DEFAULT_PACING, DEFAULT_POWER_UP_SET,
+  BONUS_TARGET_KINDS, BONUS_TARGET_KEYS, BONUS_TARGET_MODULES,
 
   // Game modes
   MODES, FUN_MODE_KEYS, SPLASH_MS,
@@ -712,6 +753,12 @@ module.exports = {
   // Power-Ups
   spawnPickup, collectPickup, applyEffect, tickEffects, clearPowerUps, resolveBonusBall,
   updatePowerUps, ballTimeScale, isAiFrozen,
+
+  // Bonus targets
+  placeBonusTargets: (game, kinds, rng) => bonusTargets.placeTargets(game, kinds, BONUS_TARGET_MODULES, rng),
+  tickBonusTargets: (game, dt, kinds, rng) => bonusTargets.tickTargets(game, dt, kinds, BONUS_TARGET_MODULES, rng),
+  clearBonusTargets: bonusTargets.clearTargets,
+  totalScore: bonusTargets.totalScore,
 
   // Factory functions
   makeBall,

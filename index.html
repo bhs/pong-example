@@ -401,6 +401,11 @@
   <script src="/lib/effect-badge-placements/beside-player-paddle.js"></script>
   <script src="/lib/multi-balls/on.js"></script>
   <script src="/lib/add-random-obstructions-to-the-game-areas/on.js"></script>
+  <script src="/lib/bonus-targets.js"></script>
+  <script src="/lib/pickup-targets/on.js"></script>
+  <script src="/lib/ricochet-bumpers/on.js"></script>
+  <script src="/lib/teleporter-pairs/on.js"></script>
+  <script src="/lib/hit-feedbacks/floating-points-popup.js"></script>
   <script>
     'use strict';
 
@@ -457,6 +462,29 @@
       obstructions: true,   // the Trait's default is on; the server's setting replaces this
     };
     let powerUpSet = DEFAULT_POWER_UP_SET;
+
+    // The hittable bonus targets on the board in every game (mirrors game-logic.js).
+    // `points` is what a hit adds to game.bonusScore; `colour` is the target and popup colour.
+    const BONUS_TARGET_KINDS = {
+      pickup:     { name: 'Pickup target', points: 3, colour: '#ffd54f' },
+      bumper:     { name: 'Ricochet bumper', points: 1, colour: '#ef5350' },
+      teleporter: { name: 'Teleporter', points: 2, colour: '#ab47bc' },
+    };
+    const BONUS_TARGET_KEYS = Object.keys(BONUS_TARGET_KINDS);
+    const BONUS_TARGET_COLOURS = {};
+    BONUS_TARGET_KEYS.forEach((k) => { BONUS_TARGET_COLOURS[k] = BONUS_TARGET_KINDS[k].colour; });
+
+    // Each kind's option code (loaded above), and the targets setting: every
+    // kind on with the floating points popup, replaced by the server's setting
+    // from GET /api/config (see loadPowerUpConfig).
+    const BONUS_TARGET_MODULES = {
+      pickup:     window.PongPickupTargetOn,
+      bumper:     window.PongRicochetBumperOn,
+      teleporter: window.PongTeleporterPairOn,
+    };
+    // the kinds whose switches default to on
+    const DEFAULT_BONUS_TARGETS = { kinds: ['pickup', 'bumper', 'teleporter'], feedback: 'floating-points-popup' };
+    let bonusTargetConfig = DEFAULT_BONUS_TARGETS;
 
     // Longest nickname the Settings modal accepts — mirrors
     // NICKNAME_MAX_LENGTH in server.js so the live character count never
@@ -918,6 +946,11 @@
       obstructions: [],       // angled bars the ball bounces off ('powerUps' mode with random obstructions on)
       obstructionsPlaced: false,   // true once this point's obstructions have been placed
       funOption:  null,       // the option the fun button chose ('obstructions' or a pickup kind); null = every enabled option
+      targets:    [],         // hittable bonus targets on the board
+      respawns:   [],         // collected targets waiting to come back
+      popups:     [],         // hit feedback entries (floating '+N' labels)
+      targetsPlaced: false,   // true once this point's targets have been placed
+      bonusScore: 0,          // bonus points earned this game; apart from playerPaddle.score, so SCORE_WIN is unaffected
     };
 
     // Rally state — tracks consecutive paddle hits for difficulty escalation
@@ -1095,6 +1128,28 @@
 
     function centrePaddle(paddle) {
       paddle.y = clamp(CANVAS_H / 2 - paddle.h / 2, 0, CANVAS_H - paddle.h);
+    }
+
+    // ── Bonus targets ─────────────────────────────────────────────────────────
+    //
+    // Mirrors game-logic.js: targets sit in the middle of the board in every
+    // game; lib/bonus-targets.js holds the shared pure core and each kind's
+    // option code handles its own hit. Bonus points are kept in
+    // game.bonusScore, apart from the paddle scores.
+
+    /** The hit-feedback code (the floating points popup), or null. */
+    function hitFeedback() {
+      return window.PongFloatingPointsPopup || null;
+    }
+
+    /** Kinds that are on and whose code the page loaded. */
+    function activeTargetKinds() {
+      return bonusTargetConfig.kinds.filter((k) => BONUS_TARGET_KINDS[k] && BONUS_TARGET_MODULES[k]);
+    }
+
+    /** The score that is saved and ranked: the paddle score plus the bonus points. */
+    function submittedScore() {
+      return window.PongBonusTargets.totalScore(playerPaddle.score, game.bonusScore);
     }
 
     // ── Power-Ups: pickups and timed effects ──────────────────────────────────
@@ -1339,6 +1394,7 @@
       rally.maxRally    = 0;
       rally.flashFrames = 0;
       gameElapsedSeconds = 0;
+      window.PongBonusTargets.resetBonus(game);   // every game starts with no bonus points
     }
 
     // ── Mode announcement: 'splash-then-badge' ────────────────────────────────
@@ -1445,6 +1501,13 @@
       scoreEl.textContent = `Final score  ${playerScore} – ${aiScore}`;
       overlay.appendChild(scoreEl);
 
+      // Bonus points from the targets, and the total that is saved and ranked
+      const bonusEl = document.createElement('p');
+      bonusEl.id = 'pong-bonus-score';
+      bonusEl.className = 'final-score';
+      bonusEl.textContent = `Bonus points  ${game.bonusScore}  ·  Total  ${playerScore + game.bonusScore}`;
+      overlay.appendChild(bonusEl);
+
       // Play Again button
       const btn = document.createElement('button');
       btn.id = 'pong-play-again';
@@ -1467,7 +1530,7 @@
       // section below). Runs after the overlay is already in the DOM so the
       // badge line can simply be appended once the network round-trip(s)
       // resolve.
-      renderPersonalBestBadge(overlay, playerScore);
+      renderPersonalBestBadge(overlay, playerScore + game.bonusScore);
     }
 
     /**
@@ -1500,7 +1563,7 @@
 
     /**
      * @param {HTMLElement} overlay    - the game-over overlay div, already in the DOM
-     * @param {number}      finalScore - the player's final score for this round
+     * @param {number}      finalScore - the player's final score for this round: paddle score plus bonus points
      */
     async function renderPersonalBestBadge(overlay, finalScore) {
       let user = null;
@@ -1757,7 +1820,7 @@
           headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
           body: JSON.stringify({
-            score:        playerPaddle.score,
+            score:        submittedScore(),
             duration:     Math.round(gameElapsedSeconds),
             longestRally: rally.maxRally,
           }),
@@ -1973,6 +2036,10 @@
         }
         if (cfg && cfg.set && Array.isArray(cfg.set.kinds)) {
           powerUpSet = Object.assign({}, DEFAULT_POWER_UP_SET, cfg.set);
+        }
+        const targets = data && data.bonusTargets;
+        if (targets && Array.isArray(targets.kinds)) {
+          bonusTargetConfig = Object.assign({}, DEFAULT_BONUS_TARGETS, targets);
         }
         if (cfg && cfg.badge && cfg.badge.placement) {
           const el = document.getElementById('pong-effect-badge');
@@ -2320,6 +2387,7 @@
 
       // ── Phase: scored (brief pause before next serve) ────────────────────
       if (game.phase === 'scored') {
+        window.PongBonusTargets.tickPopups(game, dt, hitFeedback());
         // Tick down the flash effect (set when a score just happened)
         if (rally.flashFrames > 0) rally.flashFrames -= 1;
 
@@ -2370,6 +2438,12 @@
 
       // Power-Ups: pickups and timed effects (only while a point is still live).
       if (game.mode === 'powerUps' && game.phase === 'playing') updatePowerUps(dt);
+
+      // Bonus targets: placed once the point's obstructions are down, then their timers run.
+      if (game.phase === 'playing') {
+        window.PongBonusTargets.tickTargets(game, dt, activeTargetKinds(), BONUS_TARGET_MODULES);
+      }
+      window.PongBonusTargets.tickPopups(game, dt, hitFeedback());
     }
 
     /**
@@ -2410,6 +2484,11 @@
       // ── Ball vs random obstructions (none unless 'powerUps' places them) ──
       if (window.PongAddRandomObstructionsOn) {
         window.PongAddRandomObstructionsOn.bounceOffObstructions(b, game.obstructions);
+      }
+
+      // ── Ball vs bonus targets (pickup, bumper, teleporter) ────────────────
+      if (game.targets.length > 0) {
+        window.PongBonusTargets.resolveHits(game, b, BONUS_TARGET_MODULES, hitFeedback());
       }
 
       // ── Ball vs player paddle ─────────────────────────────────────────────
@@ -2476,6 +2555,7 @@
         game.pauseTimer = 1.2;
       }
       clearPowerUps();
+      window.PongBonusTargets.clearTargets(game);
     }
 
     // ── Render ────────────────────────────────────────────────────────────────
@@ -2484,6 +2564,64 @@
     // The live score is rendered via fillText each frame (canvas-integrated).
     // When rally.flashFrames > 0 a tinted overlay is drawn to give visual
     // feedback that a point was just scored.
+
+    /**
+     * Draw the bonus targets: pickups as small squares, bumpers as round
+     * studs, teleporters as ringed portals joined by a faint line. A target
+     * that was just hit flashes white.
+     */
+    function drawBonusTargets() {
+      const portals = game.targets.filter((t) => t.kind === 'teleporter');
+      if (portals.length === 2) {
+        ctx.save();
+        ctx.globalAlpha = 0.25;
+        ctx.strokeStyle = BONUS_TARGET_KINDS.teleporter.colour;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath();
+        ctx.moveTo(portals[0].cx, portals[0].cy);
+        ctx.lineTo(portals[1].cx, portals[1].cy);
+        ctx.stroke();
+        ctx.restore();
+      }
+      game.targets.forEach((t) => {
+        const colour = BONUS_TARGET_KINDS[t.kind].colour;
+        const flashing = t.flash > 0;
+        ctx.save();
+        ctx.lineWidth = 3;
+        if (t.kind === 'pickup') {
+          ctx.fillStyle = flashing ? '#ffffff' : colour;
+          ctx.fillRect(t.x, t.y, t.w, t.h);
+          ctx.strokeStyle = '#ffffff';
+          ctx.strokeRect(t.x, t.y, t.w, t.h);
+        } else if (t.kind === 'bumper') {
+          ctx.beginPath();
+          ctx.arc(t.cx, t.cy, t.r + (flashing ? 4 : 0), 0, Math.PI * 2);
+          ctx.fillStyle = flashing ? '#ffffff' : colour;
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(t.cx, t.cy, t.r / 2, 0, Math.PI * 2);
+          ctx.fillStyle = flashing ? colour : '#ffffff';
+          ctx.fill();
+        } else if (t.kind === 'teleporter') {
+          ctx.beginPath();
+          ctx.arc(t.cx, t.cy, t.r, 0, Math.PI * 2);
+          ctx.fillStyle = flashing ? '#ffffff' : 'rgba(171, 71, 188, 0.35)';
+          ctx.fill();
+          ctx.strokeStyle = t.cooldown > 0 ? 'rgba(171, 71, 188, 0.5)' : colour;
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 16px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(t.portal === 'a' ? 'A' : 'B', t.cx, t.cy);
+        }
+        ctx.restore();
+      });
+      ctx.fillStyle = '#fff';
+    }
 
     function render() {
       // Clear to dark blue
@@ -2518,6 +2656,12 @@
       ctx.fillText(playerPaddle.score, CANVAS_W / 4, 20);
       ctx.fillText(aiPaddle.score, (CANVAS_W / 4) * 3, 20);
 
+      // Bonus points earned from the targets this game
+      ctx.fillStyle = '#ffd54f';
+      ctx.font = 'bold 16px monospace';
+      ctx.fillText('Bonus ' + game.bonusScore, CANVAS_W / 4, 76);
+      ctx.fillStyle = '#fff';
+
       // Player paddle
       ctx.fillStyle = '#fff';
       ctx.fillRect(playerPaddle.x, playerPaddle.y, playerPaddle.w, playerPaddle.h);
@@ -2535,6 +2679,8 @@
         ctx.restore();
       });
       ctx.fillStyle = '#fff';
+
+      drawBonusTargets();
 
       // Power-Ups pickups (the list is empty outside 'powerUps' mode)
       game.pickups.forEach((p) => {
@@ -2558,6 +2704,13 @@
       // Balls (only when playing; extra balls only from a Multi-ball pickup)
       if (game.phase === 'playing') {
         [ball].concat(game.extraBalls).forEach((b) => ctx.fillRect(b.x, b.y, b.w, b.h));
+      }
+
+      // Hit feedback: floating '+N' labels (drawn above the balls)
+      const feedback = hitFeedback();
+      if (feedback && game.popups.length > 0) {
+        feedback.draw(ctx, game.popups, BONUS_TARGET_COLOURS);
+        ctx.fillStyle = '#fff';
       }
 
       // 'Get ready…' hint during the inter-point pause

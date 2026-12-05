@@ -3,7 +3,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { readTrait, ORDER_FILE_ENV, MARK_HEADER_ENV } = require('../lib/trait-reader');
+const { readTrait, dispatch, ORDER_FILE_ENV, MARK_HEADER_ENV } = require('../lib/trait-reader');
 
 const TRAIT = { name: 'reader-test-trait', env: 'READER_TEST_TRAIT', default: 'a', options: ['a', 'b', 'c'] };
 
@@ -86,6 +86,13 @@ describe('trait reader', () => {
     clock += 2000;
     expect(readTrait(TRAIT, env)).toBe('c');
     expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  test('an undeclared nested dispatch is an error under the tests', () => {
+    const inner = Object.assign({}, TRAIT, { name: 'inner' });
+    expect(() => dispatch(TRAIT, {}, () => dispatch(inner, {}, () => 1))).toThrow(/inner/);
+    expect(dispatch(TRAIT, {}, () => dispatch(inner, {}, () => 1, 'reader-test-trait'))).toBe(1);
+    expect(dispatch(TRAIT, {}, (v) => v)).toBe('a');
   });
 
   test("a request's mark wins for each_request, only when the header is named", () => {

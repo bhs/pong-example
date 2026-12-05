@@ -82,6 +82,6 @@ describe('personal best badge', () => {
   test('game-over overlay renders the personal best badge right after showing the overlay', () => {
     const fnMatch = html.match(/function showGameOverOverlay\([\s\S]*?\n    \}\n/);
     expect(fnMatch).not.toBeNull();
-    expect(fnMatch[0]).toMatch(/renderPersonalBestBadge\(overlay, playerScore\);/);
+    expect(fnMatch[0]).toMatch(/renderPersonalBestBadge\(overlay, playerScore \+ game\.bonusScore\);/);
   });
 });
