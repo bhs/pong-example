@@ -405,12 +405,7 @@
   <script src="/lib/pickup-targets/on.js"></script>
   <script src="/lib/ricochet-bumpers/on.js"></script>
   <script src="/lib/teleporter-pairs/on.js"></script>
-  <script src="/lib/moving-targets/on.js"></script>
-  <script src="/lib/multi-hit-targets/on.js"></script>
   <script src="/lib/hit-feedbacks/floating-points-popup.js"></script>
-  <script src="/lib/hit-feedbacks/bonus-tally-in-the-hud.js"></script>
-  <script src="/lib/hit-feedbacks/burst-and-score-pulse.js"></script>
-  <script src="/lib/hit-feedbacks/popup-and-tally-together.js"></script>
   <script>
     'use strict';
 
@@ -474,8 +469,6 @@
       pickup:     { name: 'Pickup target', points: 3, colour: '#ffd54f' },
       bumper:     { name: 'Ricochet bumper', points: 1, colour: '#ef5350' },
       teleporter: { name: 'Teleporter', points: 2, colour: '#ab47bc' },
-      moving:     { name: 'Moving target', points: 5, colour: '#4dd0e1' },
-      multihit:   { name: 'Multi-hit target', points: 2, colour: '#81c784' },
     };
     const BONUS_TARGET_KEYS = Object.keys(BONUS_TARGET_KINDS);
     const BONUS_TARGET_COLOURS = {};
@@ -488,10 +481,8 @@
       pickup:     window.PongPickupTargetOn,
       bumper:     window.PongRicochetBumperOn,
       teleporter: window.PongTeleporterPairOn,
-      moving:     window.PongMovingTargetOn,
-      multihit:   window.PongMultiHitTargetOn,
     };
-    // the kinds whose switches default to on (moving and multi-hit are off unless the server says otherwise)
+    // the kinds whose switches default to on
     const DEFAULT_BONUS_TARGETS = { kinds: ['pickup', 'bumper', 'teleporter'], feedback: 'floating-points-popup' };
     let bonusTargetConfig = DEFAULT_BONUS_TARGETS;
 
@@ -1146,15 +1137,9 @@
     // option code handles its own hit. Bonus points are kept in
     // game.bonusScore, apart from the paddle scores.
 
-    /** The hit-feedback option's code for the current setting, or null. */
+    /** The hit-feedback code (the floating points popup), or null. */
     function hitFeedback() {
-      const modules = {
-        'floating-points-popup':    window.PongFloatingPointsPopup,
-        'bonus-tally-in-the-hud':   window.PongBonusTallyInTheHud,
-        'burst-and-score-pulse':    window.PongBurstAndScorePulse,
-        'popup-and-tally-together': window.PongPopupAndTallyTogether,
-      };
-      return modules[bonusTargetConfig.feedback] || null;
+      return window.PongFloatingPointsPopup || null;
     }
 
     /** Kinds that are on and whose code the page loaded. */
@@ -2501,7 +2486,7 @@
         window.PongAddRandomObstructionsOn.bounceOffObstructions(b, game.obstructions);
       }
 
-      // ── Ball vs bonus targets (pickup, bumper, teleporter, moving, multi-hit) ────────────────
+      // ── Ball vs bonus targets (pickup, bumper, teleporter) ────────────────
       if (game.targets.length > 0) {
         window.PongBonusTargets.resolveHits(game, b, BONUS_TARGET_MODULES, hitFeedback());
       }
@@ -2582,8 +2567,7 @@
 
     /**
      * Draw the bonus targets: pickups as small squares, bumpers as round
-     * studs, teleporters as ringed portals joined by a faint line, moving
-     * targets as diamonds, multi-hit targets as squares with a pip per hit left. A target
+     * studs, teleporters as ringed portals joined by a faint line. A target
      * that was just hit flashes white.
      */
     function drawBonusTargets() {
@@ -2621,27 +2605,6 @@
           ctx.arc(t.cx, t.cy, t.r / 2, 0, Math.PI * 2);
           ctx.fillStyle = flashing ? colour : '#ffffff';
           ctx.fill();
-        } else if (t.kind === 'moving') {
-          ctx.beginPath();
-          ctx.moveTo(t.cx, t.cy - t.r - (flashing ? 3 : 0));
-          ctx.lineTo(t.cx + t.r + (flashing ? 3 : 0), t.cy);
-          ctx.lineTo(t.cx, t.cy + t.r + (flashing ? 3 : 0));
-          ctx.lineTo(t.cx - t.r - (flashing ? 3 : 0), t.cy);
-          ctx.closePath();
-          ctx.fillStyle = flashing ? '#ffffff' : colour;
-          ctx.fill();
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke();
-        } else if (t.kind === 'multihit') {
-          ctx.fillStyle = flashing ? '#ffffff' : colour;
-          ctx.fillRect(t.x, t.y, t.w, t.h);
-          ctx.strokeStyle = '#ffffff';
-          ctx.strokeRect(t.x, t.y, t.w, t.h);
-          // one pip per hit still needed
-          ctx.fillStyle = flashing ? colour : '#ffffff';
-          for (let i = 0; i < t.hitsRequired - t.hits; i++) {
-            ctx.fillRect(t.cx - 11 + i * 9, t.cy - 3, 6, 6);
-          }
         } else if (t.kind === 'teleporter') {
           ctx.beginPath();
           ctx.arc(t.cx, t.cy, t.r, 0, Math.PI * 2);
@@ -2690,22 +2653,13 @@
       ctx.font = 'bold 48px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      const scoreFeedback = hitFeedback();
-      // A feedback option may pulse the score text (and show the total) after a hit
-      const pulsed = scoreFeedback && scoreFeedback.drawScore &&
-        scoreFeedback.drawScore(ctx, game.popups, playerPaddle.score, game.bonusScore, CANVAS_W / 4, 20);
-      if (!pulsed) ctx.fillText(playerPaddle.score, CANVAS_W / 4, 20);
+      ctx.fillText(playerPaddle.score, CANVAS_W / 4, 20);
       ctx.fillText(aiPaddle.score, (CANVAS_W / 4) * 3, 20);
 
-      // Bonus points earned from the targets this game: a feedback option may draw
-      // its own tally beside the score instead of the plain line under it
-      if (scoreFeedback && scoreFeedback.drawTally) {
-        scoreFeedback.drawTally(ctx, game.popups, game.bonusScore, CANVAS_W / 4 + 40, 34);
-      } else {
-        ctx.fillStyle = '#ffd54f';
-        ctx.font = 'bold 16px monospace';
-        ctx.fillText('Bonus ' + game.bonusScore, CANVAS_W / 4, 76);
-      }
+      // Bonus points earned from the targets this game
+      ctx.fillStyle = '#ffd54f';
+      ctx.font = 'bold 16px monospace';
+      ctx.fillText('Bonus ' + game.bonusScore, CANVAS_W / 4, 76);
       ctx.fillStyle = '#fff';
 
       // Player paddle

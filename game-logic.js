@@ -8,8 +8,6 @@ const bonusTargets = require('./lib/bonus-targets');
 const pickupTargetOn = require('./lib/pickup-targets/on');
 const ricochetBumperOn = require('./lib/ricochet-bumpers/on');
 const teleporterPairOn = require('./lib/teleporter-pairs/on');
-const movingTargetOn = require('./lib/moving-targets/on');
-const multiHitTargetOn = require('./lib/multi-hit-targets/on');
 const floatingPointsPopup = require('./lib/hit-feedbacks/floating-points-popup');
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -49,8 +47,6 @@ const BONUS_TARGET_KINDS = {
   pickup:     { name: 'Pickup target', points: 3, colour: '#ffd54f' },
   bumper:     { name: 'Ricochet bumper', points: 1, colour: '#ef5350' },
   teleporter: { name: 'Teleporter', points: 2, colour: '#ab47bc' },
-  moving:     { name: 'Moving target', points: 5, colour: '#4dd0e1' },
-  multihit:   { name: 'Multi-hit target', points: 2, colour: '#81c784' },
 };
 const BONUS_TARGET_KEYS = Object.keys(BONUS_TARGET_KINDS);
 
@@ -59,8 +55,6 @@ const BONUS_TARGET_MODULES = {
   pickup:     pickupTargetOn,
   bumper:     ricochetBumperOn,
   teleporter: teleporterPairOn,
-  moving:     movingTargetOn,
-  multihit:   multiHitTargetOn,
 };
 const HIT_FEEDBACK = floatingPointsPopup;
 
@@ -611,7 +605,7 @@ function updateBall(ball, playerPaddle, aiPaddle, game, dt, rally) {
   // ── Ball vs random obstructions (empty unless 'powerUps' places them) ─────
   obstructionsOn.bounceOffObstructions(ball, game.obstructions);
 
-  // ── Ball vs bonus targets (pickup, bumper, teleporter, moving, multi-hit) ────────────────────
+  // ── Ball vs bonus targets (pickup, bumper, teleporter) ────────────────────
   if (game.targets && game.targets.length > 0) {
     bonusTargets.resolveHits(game, ball, BONUS_TARGET_MODULES, HIT_FEEDBACK);
   }

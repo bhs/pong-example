@@ -33,13 +33,8 @@ const obstructionsOn = require('../lib/add-random-obstructions-to-the-game-areas
 const { pickupTarget } = require('../lib/pickup-target');
 const { ricochetBumper } = require('../lib/ricochet-bumper');
 const { teleporterPair } = require('../lib/teleporter-pair');
-const { movingTarget } = require('../lib/moving-target');
-const { multiHitTarget } = require('../lib/multi-hit-target');
-const movingOn = require('../lib/moving-targets/on');
 const movingOff = require('../lib/moving-targets/off');
-const multiHitOn = require('../lib/multi-hit-targets/on');
 const multiHitOff = require('../lib/multi-hit-targets/off');
-const { howAHitIsShown } = require('../lib/how-a-hit-is-shown');
 const { createApp } = require('../server');
 const { createFakePrisma } = require('./helpers/fakePrisma');
 
@@ -236,106 +231,19 @@ describe('teleporter pair (on)', () => {
   });
 });
 
-describe('moving target (on)', () => {
-  test('is placed once, drifts up and down within its range and turns round at the ends', () => {
-    const [t] = movingOn.place(() => ({ cx: 400, cy: 300 }));
-    expect(t.kind).toBe('moving');
-    const seen = [];
-    for (let i = 0; i < 1200; i++) { movingOn.move(t, 1 / 60); seen.push(t.cy); }
-    expect(Math.min(...seen)).toBeGreaterThanOrEqual(t.minY);
-    expect(Math.max(...seen)).toBeLessThanOrEqual(t.maxY);
-    expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(100);
-    expect(t.cx).toBe(400);
-    expect(t.y).toBe(t.cy - t.r);
-  });
-
-  test('the shared tick drifts it', () => {
-    const game = makeGame();
-    game.targets = movingOn.place(() => ({ cx: 400, cy: 300 }));
-    game.targetsPlaced = true;
-    core.tickTargets(game, 1, ['moving'], BONUS_TARGET_MODULES, seeded(1));
-    expect(game.targets[0].cy).toBe(300 + movingOn.SPEED);
-  });
-
-  test('a hit awards more than a still pickup, vanishes it, and respawns it elsewhere', () => {
-    expect(movingOn.POINTS).toBeGreaterThan(pickupOn.POINTS);
-    const game = makeGame();
-    game.targets = movingOn.place(() => ({ cx: 400, cy: 300 }));
-    const ball = ballAt(392, 300, 300, 0);
-    const awarded = core.resolveHits(game, ball, BONUS_TARGET_MODULES, popup);
-    expect(awarded).toBe(movingOn.POINTS);
-    expect(game.bonusScore).toBe(movingOn.POINTS);
-    expect(game.targets).toHaveLength(0);
-    expect(ball.vx).toBe(300);
-    game.targetsPlaced = true;   // this point's targets are already down; only the respawn is under test
-    core.tickTargets(game, movingOn.RESPAWN_S + 0.1, ['moving'], BONUS_TARGET_MODULES, seeded(2));
-    expect(game.targets).toHaveLength(1);
-    expect(game.targets[0].kind).toBe('moving');
-  });
-
-  test('the option code chooses itself; off leaves it out; the dispatch defaults to off', () => {
-    const base = { kinds: ['pickup'], feedback: null };
-    expect(movingOn.applyTo(base).kinds).toEqual(['pickup', 'moving']);
-    expect(movingOn.applyTo(movingOn.applyTo(base)).kinds).toEqual(['pickup', 'moving']);
-    expect(movingOff.applyTo(movingOn.applyTo(base)).kinds).toEqual(['pickup']);
-    expect(movingTarget(base, {})).toEqual(movingOff.applyTo(base));
+describe('moving target (off)', () => {
+  test('leaves the moving kind out of the config without mutating it', () => {
+    const base = { kinds: ['pickup', 'moving'], feedback: null };
+    expect(movingOff.applyTo(base).kinds).toEqual(['pickup']);
+    expect(base.kinds).toEqual(['pickup', 'moving']);
   });
 });
 
-describe('multi-hit target (on)', () => {
-  test('takes three hits: a few points each time and a larger bonus on the last', () => {
-    const game = makeGame();
-    game.targets = multiHitOn.place(() => ({ cx: 400, cy: 300 }));
-    const results = [];
-    for (let i = 0; i < multiHitOn.HITS_REQUIRED; i++) {
-      results.push(core.resolveHits(game, ballAt(392, 300, 300, 0), BONUS_TARGET_MODULES, popup));
-      if (i < multiHitOn.HITS_REQUIRED - 1) {
-        expect(game.targets).toHaveLength(1);
-        core.tickTargets(game, multiHitOn.HIT_COOLDOWN_S + 0.01, [], BONUS_TARGET_MODULES, seeded(1));
-      }
-    }
-    expect(results).toEqual([multiHitOn.POINTS, multiHitOn.POINTS, multiHitOn.FINAL_POINTS]);
-    expect(multiHitOn.FINAL_POINTS).toBeGreaterThan(multiHitOn.POINTS);
-    expect(game.bonusScore).toBe(2 * multiHitOn.POINTS + multiHitOn.FINAL_POINTS);
-    expect(game.targets).toHaveLength(0);
-    expect(game.popups.map((p) => p.text)).toEqual(['+2', '+2', '+6']);
-  });
-
-  test('a ball still touching it right after a hit does not count again', () => {
-    const game = makeGame();
-    game.targets = multiHitOn.place(() => ({ cx: 400, cy: 300 }));
-    const first = core.resolveHits(game, ballAt(392, 300, 300, 0), BONUS_TARGET_MODULES, popup);
-    const second = core.resolveHits(game, ballAt(396, 300, 300, 0), BONUS_TARGET_MODULES, popup);
-    expect(first).toBe(multiHitOn.POINTS);
-    expect(second).toBe(0);
-    expect(game.targets[0].hits).toBe(1);
-  });
-
-  test('once destroyed it respawns elsewhere with its hits reset', () => {
-    const game = makeGame();
-    game.targets = multiHitOn.place(() => ({ cx: 400, cy: 300 }));
-    game.targets[0].hits = multiHitOn.HITS_REQUIRED - 1;
-    core.resolveHits(game, ballAt(392, 300, 300, 0), BONUS_TARGET_MODULES, popup);
-    expect(game.targets).toHaveLength(0);
-    game.targetsPlaced = true;   // this point's targets are already down; only the respawn is under test
-    core.tickTargets(game, multiHitOn.RESPAWN_S + 0.1, ['multihit'], BONUS_TARGET_MODULES, seeded(4));
-    expect(game.targets).toHaveLength(1);
-    expect(game.targets[0].hits).toBe(0);
-  });
-
-  test('updateBall accumulates its hits into bonusScore, apart from the paddle score', () => {
-    const { game, playerPaddle, aiPaddle } = playingState();
-    game.targets = multiHitOn.place(() => ({ cx: 400, cy: 300 }));
-    updateBall(ballAt(392, 300, 300, 0), playerPaddle, aiPaddle, game, 1 / 60, makeRally());
-    expect(game.bonusScore).toBe(multiHitOn.POINTS);
-    expect(playerPaddle.score).toBe(0);
-  });
-
-  test('the option code chooses itself; off leaves it out; the dispatch defaults to off', () => {
-    const base = { kinds: ['pickup'], feedback: null };
-    expect(multiHitOn.applyTo(base).kinds).toEqual(['pickup', 'multihit']);
-    expect(multiHitOff.applyTo(multiHitOn.applyTo(base)).kinds).toEqual(['pickup']);
-    expect(multiHitTarget(base, {})).toEqual(multiHitOff.applyTo(base));
+describe('multi-hit target (off)', () => {
+  test('leaves the multi-hit kind out of the config without mutating it', () => {
+    const base = { kinds: ['pickup', 'multihit'], feedback: null };
+    expect(multiHitOff.applyTo(base).kinds).toEqual(['pickup']);
+    expect(base.kinds).toEqual(['pickup', 'multihit']);
   });
 });
 
@@ -527,10 +435,9 @@ describe('floating points popup', () => {
     expect(calls).toContain('fillText');
   });
 
-  test('the option code chooses itself; the dispatch defaults to it', () => {
+  test('the option code chooses itself', () => {
     expect(popup.applyTo(emptyConfig()).feedback).toBe('floating-points-popup');
-    expect(howAHitIsShown(emptyConfig(), {})).toEqual(popup.applyTo(emptyConfig()));
-  });
+      });
 });
 
 describe('index.html mirrors game-logic.js', () => {
@@ -555,15 +462,13 @@ describe('index.html mirrors game-logic.js', () => {
     expect(BONUS_TARGET_KINDS.pickup.points).toBe(pickupOn.POINTS);
     expect(BONUS_TARGET_KINDS.bumper.points).toBe(bumperOn.POINTS);
     expect(BONUS_TARGET_KINDS.teleporter.points).toBe(teleporterOn.POINTS);
-    expect(BONUS_TARGET_KINDS.moving.points).toBe(movingOn.POINTS);
-    expect(BONUS_TARGET_KINDS.multihit.points).toBe(multiHitOn.POINTS);
     for (const key of BONUS_TARGET_KEYS) expect(BONUS_TARGET_MODULES[key].KIND).toBe(key);
   });
 
   test('loads each kind\'s code and the feedback, and runs the hit test and drawing', () => {
     for (const src of [
       '/lib/bonus-targets.js', '/lib/pickup-targets/on.js', '/lib/ricochet-bumpers/on.js',
-      '/lib/teleporter-pairs/on.js', '/lib/moving-targets/on.js', '/lib/multi-hit-targets/on.js',
+      '/lib/teleporter-pairs/on.js',
       '/lib/hit-feedbacks/floating-points-popup.js',
     ]) {
       expect(html).toContain(`<script src="${src}"></script>`);
@@ -590,8 +495,7 @@ describe('GET /api/config for bonus targets', () => {
       });
     });
     expect(body.bonusTargets).toEqual(
-      howAHitIsShown(multiHitTarget(movingTarget(teleporterPair(ricochetBumper(pickupTarget(emptyConfig())))))));
-    expect(['floating-points-popup', 'bonus-tally-in-the-hud', 'burst-and-score-pulse', 'popup-and-tally-together'])
-      .toContain(body.bonusTargets.feedback);
+      popup.applyTo(teleporterPair(ricochetBumper(pickupTarget(emptyConfig())))));
+    expect(body.bonusTargets.feedback).toBe('floating-points-popup');
   });
 });
