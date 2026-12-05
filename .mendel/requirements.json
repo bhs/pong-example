@@ -41,25 +41,6 @@
     },
     {
       "kind": "trait",
-      "name": "where-the-effect-badge-sits",
-      "description": "Where the active Power-Ups effects and their countdowns are shown without covering the ball or the mode badge at bottom-left.",
-      "env": "WHERE_THE_EFFECT_BADGE_SITS",
-      "dispatch": "lib/effect-badge-placement.js:effectBadgePlacement",
-      "takes_effect": "each_use",
-      "default": "bottom-right-corner",
-      "options": [
-        {
-          "value": "bottom-right-corner",
-          "path": "lib/effect-badge-placements/bottom-right-corner.js"
-        },
-        {
-          "value": "beside-player-paddle",
-          "path": "lib/effect-badge-placements/beside-player-paddle.js"
-        }
-      ]
-    },
-    {
-      "kind": "trait",
       "name": "slow-mo",
       "description": "Whether the Slow-Mo pickup (slows the ball to about half speed for a few seconds) is among the pickups in the Power-Ups fun mode.",
       "env": "SLOW_MO",

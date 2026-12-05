@@ -69,9 +69,7 @@
  *                                 and the fun-mode button / announcement — see
  *                                 lib/fun-button-placements/control-panel-button.js and
  *                                 lib/mode-announcements/splash-then-badge.js — and the Power-Ups
- *                                 pickup pacing and effect badge placement —
- *                                 see lib/pickup-pacings/steady.js and
- *                                 lib/effect-badge-placement.js).
+ *                                 pickup pacing — see lib/pickup-pacings/steady.js).
  *   POST   /api/scores           Create or update the logged-in user's high
  *                                 score. Requires an authenticated Google
  *                                 session — every HighScore row is tied to a
@@ -129,7 +127,6 @@ const engagementConfig = require('./lib/engagement-config');
 const controlPanelButton = require('./lib/fun-button-placements/control-panel-button');
 const splashThenBadgeOption = require('./lib/mode-announcements/splash-then-badge');
 const steadyPacing = require('./lib/pickup-pacings/steady');
-const { effectBadgePlacement } = require('./lib/effect-badge-placement');
 const originalFourSet = require('./lib/power-up-sets/original-four');
 const { slowMo } = require('./lib/slow-mo');
 const ghostBallOff = require('./lib/ghost-balls/off');
@@ -546,10 +543,9 @@ function createApp(prisma = defaultPrisma, options = {}) {
     return res.status(200).json({
       leaderboard: modalFromAButton.clientConfig(),
       funMode: Object.assign({}, controlPanelButton.clientConfig(), splashThenBadgeOption.clientConfig()),
-      // Power-Ups fun mode: pickup pacing and where the effect badge sits
-      // and which pickups are offered (lib/pickup-pacings/steady.js,
-      // lib/effect-badge-placement.js, lib/power-up-sets/original-four.js, lib/slow-mo.js, lib/ghost-balls/off.js, lib/big-paddle-burst.js, lib/freeze-ais/off.js, lib/multi-ball.js, lib/shrink-opponent-paddles/off.js, lib/add-random-obstructions-to-the-game-area.js).
-      powerUps: { pacing: steadyPacing.clientConfig(), badge: effectBadgePlacement(), set: addRandomObstructionsToTheGameArea(shrinkOpponentPaddleOff.applyTo(multiBall(freezeAiOff.applyTo(bigPaddleBurst(ghostBallOff.applyTo(slowMo(originalFourSet.clientConfig(), req)), req)), req)), req) },
+      // Power-Ups fun mode: pickup pacing and which pickups are offered (lib/pickup-pacings/steady.js,
+      // lib/power-up-sets/original-four.js, lib/slow-mo.js, lib/ghost-balls/off.js, lib/big-paddle-burst.js, lib/freeze-ais/off.js, lib/multi-ball.js, lib/shrink-opponent-paddles/off.js, lib/add-random-obstructions-to-the-game-area.js).
+      powerUps: { pacing: steadyPacing.clientConfig(), set: addRandomObstructionsToTheGameArea(shrinkOpponentPaddleOff.applyTo(multiBall(freezeAiOff.applyTo(bigPaddleBurst(ghostBallOff.applyTo(slowMo(originalFourSet.clientConfig(), req)), req)), req)), req) },
       // Hittable bonus targets: which kinds are on the board and how a hit is
       // shown (lib/pickup-target.js, lib/ricochet-bumper.js, lib/teleporter-pair.js, lib/moving-targets/off.js, lib/multi-hit-targets/off.js, lib/hit-feedbacks/floating-points-popup.js).
       bonusTargets: floatingPointsPopup.applyTo(multiHitTargetOff.applyTo(movingTargetOff.applyTo(teleporterPair(ricochetBumper(pickupTarget({ kinds: [], feedback: null })))))),

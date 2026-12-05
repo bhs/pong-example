@@ -342,8 +342,8 @@
       opacity: 0.9;
     }
     /* Power-Ups effect badge: stacked chips with a countdown, mirroring the
-       mode badge at bottom-left. The 'bottom-right-corner' placement is the
-       default; the element is hidden while no effect is active. */
+       mode badge at bottom-left, in the bottom-right corner. The element is
+       hidden while no effect is active. */
     #pong-effect-badge {
       position: absolute;
       /* Sits over the screen's bottom-right corner (the screen spans x 70-630,
@@ -361,10 +361,6 @@
       letter-spacing: 0.06em;
     }
     #pong-effect-badge[hidden] { display: none; }
-    /* 'beside-player-paddle' placement: the chips are drawn on the canvas next
-       to the player's paddle (lib/effect-badge-placements/beside-player-paddle.js),
-       so the DOM badge stays out of the way. */
-    #pong-effect-badge[data-placement="beside-player-paddle"] { display: none; }
     .pong-effect-chip {
       padding: calc(3 * var(--u)) calc(10 * var(--u));
       border-radius: calc(10 * var(--u));
@@ -383,7 +379,7 @@
     <div id="pong-screen">
       <canvas id="gameCanvas"></canvas>
     </div>
-    <div id="pong-effect-badge" data-placement="bottom-right-corner" hidden></div>
+    <div id="pong-effect-badge" hidden></div>
     <div id="pong-control-panel">
       <div id="pong-panel-button" role="button" tabindex="0" aria-label="Fun mode: start a new game in a random mode" title="Fun mode: start a new game in a random mode"></div>
       <div id="pong-panel-readout">
@@ -398,7 +394,6 @@
   </div>
 
   <script src="/engagement-client.js"></script>
-  <script src="/lib/effect-badge-placements/beside-player-paddle.js"></script>
   <script src="/lib/multi-balls/on.js"></script>
   <script src="/lib/add-random-obstructions-to-the-game-areas/on.js"></script>
   <script src="/lib/bonus-targets.js"></script>
@@ -2022,8 +2017,8 @@
     }
 
     /**
-     * Ask the server for the Power-Ups pickup pacing and where the effect
-     * badge sits. Any failure keeps the defaults.
+     * Ask the server for the Power-Ups pickup pacing and the pickups on offer.
+     * Any failure keeps the defaults.
      */
     async function loadPowerUpConfig() {
       try {
@@ -2040,10 +2035,6 @@
         const targets = data && data.bonusTargets;
         if (targets && Array.isArray(targets.kinds)) {
           bonusTargetConfig = Object.assign({}, DEFAULT_BONUS_TARGETS, targets);
-        }
-        if (cfg && cfg.badge && cfg.badge.placement) {
-          const el = document.getElementById('pong-effect-badge');
-          if (el) el.dataset.placement = cfg.badge.placement;
         }
       } catch (err) {
         // keep the defaults
@@ -2692,14 +2683,6 @@
       });
       ctx.fillStyle = '#fff';
       updateEffectBadge();
-
-      // 'beside-player-paddle' badge placement: chips drawn next to the paddle
-      const badgeEl = document.getElementById('pong-effect-badge');
-      if (badgeEl && badgeEl.dataset.placement === 'beside-player-paddle' && window.PongBesidePaddleBadge) {
-        window.PongBesidePaddleBadge.drawChips(
-          ctx, game.effects, playerPaddle, POWER_UP_KINDS, powerUpPacing.effectDurationsS, CANVAS_H);
-        ctx.fillStyle = '#fff';
-      }
 
       // Balls (only when playing; extra balls only from a Multi-ball pickup)
       if (game.phase === 'playing') {
