@@ -60,25 +60,6 @@
     },
     {
       "kind": "trait",
-      "name": "slow-mo",
-      "description": "Whether the Slow-Mo pickup (slows the ball to about half speed for a few seconds) is among the pickups in the Power-Ups fun mode.",
-      "env": "SLOW_MO",
-      "dispatch": "lib/slow-mo.js:slowMo",
-      "takes_effect": "each_request",
-      "default": "on",
-      "options": [
-        {
-          "value": "on",
-          "path": "lib/slow-mos/on.js"
-        },
-        {
-          "value": "off",
-          "path": "lib/slow-mos/off.js"
-        }
-      ]
-    },
-    {
-      "kind": "trait",
       "name": "big-paddle-burst",
       "description": "Whether the Big Paddle pickup (enlarges the player paddle by about 50% for a few seconds, then returns it to normal size) is among the pickups in the Power-Ups fun mode.",
       "env": "BIG_PADDLE_BURST",

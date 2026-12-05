@@ -131,7 +131,6 @@ const splashThenBadgeOption = require('./lib/mode-announcements/splash-then-badg
 const steadyPacing = require('./lib/pickup-pacings/steady');
 const { effectBadgePlacement } = require('./lib/effect-badge-placement');
 const originalFourSet = require('./lib/power-up-sets/original-four');
-const { slowMo } = require('./lib/slow-mo');
 const ghostBallOff = require('./lib/ghost-balls/off');
 const { bigPaddleBurst } = require('./lib/big-paddle-burst');
 const freezeAiOff = require('./lib/freeze-ais/off');
@@ -548,8 +547,8 @@ function createApp(prisma = defaultPrisma, options = {}) {
       funMode: Object.assign({}, controlPanelButton.clientConfig(), splashThenBadgeOption.clientConfig()),
       // Power-Ups fun mode: pickup pacing and where the effect badge sits
       // and which pickups are offered (lib/pickup-pacings/steady.js,
-      // lib/effect-badge-placement.js, lib/power-up-sets/original-four.js, lib/slow-mo.js, lib/ghost-balls/off.js, lib/big-paddle-burst.js, lib/freeze-ais/off.js, lib/multi-ball.js, lib/shrink-opponent-paddles/off.js, lib/add-random-obstructions-to-the-game-area.js).
-      powerUps: { pacing: steadyPacing.clientConfig(), badge: effectBadgePlacement(), set: addRandomObstructionsToTheGameArea(shrinkOpponentPaddleOff.applyTo(multiBall(freezeAiOff.applyTo(bigPaddleBurst(ghostBallOff.applyTo(slowMo(originalFourSet.clientConfig(), req)), req)), req)), req) },
+      // lib/effect-badge-placement.js, lib/power-up-sets/original-four.js, lib/ghost-balls/off.js, lib/big-paddle-burst.js, lib/freeze-ais/off.js, lib/multi-ball.js, lib/shrink-opponent-paddles/off.js, lib/add-random-obstructions-to-the-game-area.js).
+      powerUps: { pacing: steadyPacing.clientConfig(), badge: effectBadgePlacement(), set: addRandomObstructionsToTheGameArea(shrinkOpponentPaddleOff.applyTo(multiBall(freezeAiOff.applyTo(bigPaddleBurst(ghostBallOff.applyTo(originalFourSet.clientConfig()), req)), req)), req) },
       // Hittable bonus targets: which kinds are on the board and how a hit is
       // shown (lib/pickup-target.js, lib/ricochet-bumper.js, lib/teleporter-pair.js, lib/moving-targets/off.js, lib/multi-hit-targets/off.js, lib/hit-feedbacks/floating-points-popup.js).
       bonusTargets: floatingPointsPopup.applyTo(multiHitTargetOff.applyTo(movingTargetOff.applyTo(teleporterPair(ricochetBumper(pickupTarget({ kinds: [], feedback: null })))))),
